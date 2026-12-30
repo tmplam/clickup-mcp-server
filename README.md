@@ -1,129 +1,128 @@
-# Personal ClickUp MCP server
+# ClickUp MCP Server
 
-Run ClickUp's public API locally through MCP. The bundled catalog contains **211 operations** (138 v2 and 73 v3), reconciled with the official endpoint index on December 29, 2026. Five tools let an AI search operations, inspect their schemas, and execute reads, writes, or destructive requests.
+Connect your AI assistant to ClickUp through the [Model Context Protocol (MCP)](https://modelcontextprotocol.io/). Search, create, and update tasks, work with Docs, and access other ClickUp resources using your own API token.
 
-Direct API access replaces the hosted MCP quota. ClickUp's API rate limits, account permissions, and paid-plan restrictions still apply.
+The server runs on your machine and calls ClickUp's public API directly. Its bundled catalog includes **211 operations** across API v2 and v3. ClickUp's API rate limits, account permissions, and plan restrictions still apply.
 
-## Run with uv
+## Requirements
 
-Install [uv](https://docs.astral.sh/uv/getting-started/installation/), then use PowerShell:
+- Python 3.12 or newer.
+- [uv](https://docs.astral.sh/uv/getting-started/installation/) to install and run the server.
+- A ClickUp personal API token.
+- An MCP client that supports local STDIO servers, such as Codex. For ChatGPT, see the [Secure MCP Tunnel guide](docs/chatgpt-tunnel.md).
 
-```powershell
+## Quick start
+
+### 1. Download and install
+
+Clone this repository or download and extract its ZIP, then open a terminal in the project folder:
+
+```sh
 uv sync --locked
-$env:CLICKUP_API_TOKEN = 'your-personal-token'
-uv run --locked clickup-mcp
 ```
 
-Python 3.12 or newer is required. The server waits for MCP traffic on STDIO; it has no interactive prompt. Stop it with Ctrl+C. Logs go to stderr.
+### 2. Set your ClickUp token
 
-Keep secrets in the launching environment or a client's secure configuration. `.env` is ignored by Git but is **not loaded automatically**. Never commit credentials or place them in command arguments.
-
-## Run with uvx
+In PowerShell:
 
 ```powershell
-# From the source directory:
-uvx --from . clickup-mcp
-
-# Or install a versioned local wheel:
-uv build
-uvx --from ./dist/personal_clickup_mcp-0.1.0-py3-none-any.whl clickup-mcp
+$env:CLICKUP_API_TOKEN = 'your-clickup-token'
 ```
 
-Use absolute source/wheel paths in client configurations. Git installation can use `uvx --from "git+<repository-url>@<full-commit>" clickup-mcp` after replacing both placeholders. Private repositories need working Git authentication. No PyPI publication is required or included; the project name there has not been reserved.
+On macOS or Linux:
 
-## Codex configuration
+```sh
+export CLICKUP_API_TOKEN='your-clickup-token'
+```
 
-Add this MCP entry to your Codex configuration, adjusting the path:
+These commands set the token for the current terminal session. Launch your MCP client from that environment, or supply the token through your client's secure configuration. `.env` files are **not loaded automatically**. Keep your token out of committed files and command arguments.
+
+### 3. Connect your MCP client
+
+Configure your client to launch the server with the following command, replacing `/absolute/path/to/clickup-mcp-server` with your local project path:
+
+```sh
+uv --directory /absolute/path/to/clickup-mcp-server run --locked clickup-mcp
+```
+
+For clients that use an `mcpServers` JSON configuration:
+
+```json
+{
+  "mcpServers": {
+    "clickup": {
+      "command": "uv",
+      "args": [
+        "--directory",
+        "/absolute/path/to/clickup-mcp-server",
+        "run",
+        "--locked",
+        "clickup-mcp"
+      ]
+    }
+  }
+}
+```
+
+The server process must receive `CLICKUP_API_TOKEN`. Environment configuration varies by client; a desktop application opened separately may not inherit variables from your terminal. On Windows, use a path such as `C:/path/to/clickup-mcp-server`.
+
+For **Codex**, add this entry to your Codex configuration:
 
 ```toml
 [mcp_servers.clickup_local]
 command = "uv"
-args = ["--directory", "C:/Projects/personal/mcp-servers/clickup-mcp-server", "run", "--locked", "clickup-mcp"]
+args = ["--directory", "/absolute/path/to/clickup-mcp-server", "run", "--locked", "clickup-mcp"]
 env_vars = ["CLICKUP_API_TOKEN", "CLICKUP_DOWNLOAD_DIR"]
 ```
 
-Codex must inherit the token from its launching environment. Restart Codex after changing that environment. Ensure `uv` is on the application's PATH, or use its absolute executable path. `CLICKUP_DOWNLOAD_DIR` is optional. See [Codex MCP configuration](https://developers.openai.com/codex/mcp).
+`CLICKUP_DOWNLOAD_DIR` is optional. Restart Codex after changing its launching environment. Ensure `uv` is on the application's `PATH`, or use its absolute executable path.
 
-## ChatGPT through Secure MCP Tunnel
+The client starts the server when needed. To check that it starts manually, run `uv run --locked clickup-mcp` from the project folder. It waits silently for MCP requests; there is no interactive prompt. Stop it with Ctrl+C.
 
-The user confirmed their Plus account offers **Add custom MCP server**. Account availability still applies. Follow [OpenAI's tunnel setup guide](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels) to obtain the current `tunnel-client` binary, a `tunnel_id`, and a Platform runtime API key. Platform tunnel permissions and ChatGPT custom MCP permissions are separate. Associate the tunnel with the intended personal organization and ChatGPT context.
+## Using the server
 
-```powershell
-$env:CLICKUP_API_TOKEN = 'your-clickup-token'
-$env:CONTROL_PLANE_API_KEY = 'your-platform-runtime-key'
-tunnel-client init --sample sample_mcp_stdio_local --profile clickup-local --tunnel-id '<your-tunnel-id>' --mcp-command 'uv --directory C:/Projects/personal/mcp-servers/clickup-mcp-server run --locked clickup-mcp'
-tunnel-client doctor --profile clickup-local --explain
-tunnel-client run --profile clickup-local
-```
+Once connected, try asking your assistant:
 
-Check `tunnel-client help quickstart` for your installed release's syntax. The tunnel must inherit the ClickUp token for its child server.
+- "Show me my ClickUp workspaces and lists."
+- "Find the tasks in this list."
+- "Create a task called 'Review release notes' in this list."
+- "Show me the pages in this ClickUp Doc."
 
-In ChatGPT, choose Plugins → **+** → **Add custom MCP server** → **Tunnel**. Select the tunnel or supply its ID, follow authentication prompts, and review the tools. Keep your machine and tunnel process running. Refresh the connection after tool schema changes. No public HTTP listener is implemented.
+Provide the relevant workspace, List, task, or Doc when needed. Creating, updating, and deleting resources changes your ClickUp data; review the assistant's proposed actions and your client's approval settings.
 
-**Live tunnel setup is unverified:** the binary and credentials were absent during development. Commands do not prove that account association or the Windows binary works. If prerequisites are unavailable, report that blocker; substituting a public endpoint requires a separate design choice.
+The assistant uses five tools:
 
-## Tool workflow
+| Tool | Purpose |
+| --- | --- |
+| `search_operations` | Find available API operations. |
+| `inspect_operation` | Read an operation's parameters and schemas. |
+| `execute_read` | Retrieve ClickUp data. |
+| `execute_write` | Create or update ClickUp data. |
+| `execute_destructive` | Delete, remove, or revoke resources. |
 
-1. `search_operations(query="create task")` finds IDs and execution categories. Use `offset` and `limit` (1–50) to page results; an empty query lists the catalog.
-2. `inspect_operation(operation_id="v2.CreateTask")` returns parameters, body formats, referenced schemas, responses, and authentication requirements.
-3. Call the matching `execute_read`, `execute_write`, or `execute_destructive` tool.
+The usual workflow is **search → inspect → execute**. Each execution returns one API response; additional pages require explicit page or cursor parameters. See the [usage guide](docs/usage.md) for tool arguments, uploads, downloads, and API limitations.
 
-Example execution arguments, replacing the List ID:
+## Configuration
 
-```json
-{
-  "operation_id": "v2.CreateTask",
-  "path": {"list_id": 123},
-  "body": {"name": "Implement settings page", "description": "Acceptance criteria..."}
-}
-```
+| Environment variable | Required | Purpose |
+| --- | --- | --- |
+| `CLICKUP_API_TOKEN` | Yes, for authenticated ClickUp operations | Your ClickUp personal API token. |
+| `CLICKUP_DOWNLOAD_DIR` | No | Folder for large or non-JSON responses. Defaults to `downloads` under the server's working directory. |
 
-Execution accepts `path`, `query`, `headers`, `body`, `content_type`, and `files`. Types follow the inspected schemas: some v2 IDs are numbers, while v3 commonly uses strings. Only declared parameters are accepted; routing and authentication headers cannot be overridden.
+Uploaded files must be accessible on the machine running the server. Responses larger than 2 MiB and non-JSON responses are saved locally; returned file paths are not ChatGPT attachments. Uploads and responses have a 50 MiB limit per call. Keep downloaded ClickUp data private.
 
-Pagination is explicit. Supply an endpoint's page/cursor/limit fields and read the returned pagination information. One execution produces one API response. An explicit HTTP 429 can be retried twice if `Retry-After` is at most five seconds. Other errors and timeouts are not automatically retried. Check ClickUp after an ambiguous write failure before repeating it.
+## Troubleshooting
 
-### Uploads and large results
+- **The server waits without showing a prompt:** this is normal for a STDIO MCP server. Connect through your MCP client. Logs go to stderr.
+- **`uv` cannot be found:** install it and restart your client, or configure its absolute executable path.
+- **The token is missing:** check that the server inherits `CLICKUP_API_TOKEN`. Setting it in a separate terminal or a `.env` file alone is not enough.
+- **ClickUp rejects an operation:** check the API response, token permissions, and your ClickUp plan. Being listed in the catalog does not guarantee access.
+- **A write fails or times out:** check ClickUp before repeating it; the change may already have succeeded.
+- **An upload path cannot be found:** use a path on the server machine. ChatGPT attachments are not automatically available there.
 
-Multipart operations accept file descriptors:
+## Further documentation
 
-```json
-{"field": "attachment", "path": "C:/work/specification.pdf"}
-```
-
-Alternatively supply `field`, `base64`, and `filename`, with optional `content_type`. Paths refer to the **server machine**. ChatGPT attachment paths are not automatically accessible. Upload calls must also fit the client/tunnel payload limits.
-
-Transfers are bounded at 50 MiB per call. JSON responses up to 2 MiB are inline. Larger JSON and binary responses are saved under `CLICKUP_DOWNLOAD_DIR` (default: `downloads` relative to the server working directory), with generated filenames and explicit local paths. Results are never silently truncated. These paths are not downloadable ChatGPT attachments. Keep downloads private because API data may be sensitive.
-
-### Boundaries
-
-- Coverage means all endpoints in the dated public specifications and index, including their request formats. It does not include private APIs or every UI feature.
-- Account permissions still apply. Personal tokens do not grant paid features or OAuth app credentials. The OAuth token endpoint accepts explicit app credentials without forwarding the personal token.
-- Reads cannot dispatch mutations. Write and destructive tools have conservative destructive annotations because updates can overwrite content; clients control approval prompts.
-- [ClickUp Docs formatting limitations](https://developer.clickup.com/docs/docsimportexportlimitations) remain. Markdown replacement can lose unsupported formatting and embeds.
-- Webhook management endpoints are covered; a webhook event receiver is a separate service.
-- No database, background synchronization, public endpoint, multi-user accounts, deployment, or package publication is included.
-
-## Development
-
-```powershell
-uv sync --locked
-uv run ruff check .
-uv run ruff format --check .
-uv run pytest
-uv build
-```
-
-Tests cover the catalog, schema references, request construction, validation, API error handling, uploads, mutation classification, retries, response files, and a real MCP STDIO session. They do not prove successful live execution of every endpoint. See [verification report](docs/verification.md).
-
-### Update the bundled catalog
-
-Download both specs from [ClickUp's OpenAPI guide](https://developer.clickup.com/docs/open-api-spec) to `specs/v2.json` and `specs/v3.json`. The v3 URL ends in `.yaml` but currently returns JSON. Download [the reference index](https://developer.clickup.com/llms.txt) to `specs/reference-index.txt`, then run:
-
-```powershell
-uv run python scripts/build_catalog.py
-uv run pytest
-```
-
-The build checks endpoint slugs against operation IDs, bundles schemas, and records source hashes in `specs/coverage.json`. Unmatched reference entries or duplicate IDs fail the build. Review schema and wire-format changes before release. Runtime use never downloads documentation.
-
-The importer's explicit corrections follow examples in the upstream parameter descriptions: repeated bulk time-in-status IDs, JSON-encoded custom-field filters, and bracketed query names. Raw downloaded specs remain unchanged for auditing.
+- [Detailed usage and limitations](docs/usage.md)
+- [ChatGPT through Secure MCP Tunnel](docs/chatgpt-tunnel.md) — requires tunnel access and credentials; live setup has not been verified.
+- [Development and catalog maintenance](docs/development.md)
+- [Verification report and manual test checklist](docs/verification.md)
