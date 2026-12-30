@@ -13,23 +13,15 @@ The server runs on your machine and calls ClickUp's public API directly. Its bun
 
 ## Quick start
 
-After the first PyPI release, you can run the server without cloning:
+The server is available on [PyPI as `local-clickup-mcp`](https://pypi.org/project/local-clickup-mcp/). You can run it directly without cloning this repository:
 
 ```sh
 uvx --from local-clickup-mcp clickup-mcp
 ```
 
-Supply `CLICKUP_API_TOKEN` as described below. Until that release is published, use the source setup in the following steps. For MCP clients, the published package uses command `uvx` with arguments `["--from", "local-clickup-mcp==0.1.0", "clickup-mcp"]` instead of a local project path.
+`uvx` downloads the package and runs it in an isolated environment. No separate install step or local project path is needed. Supply `CLICKUP_API_TOKEN` and configure your MCP client as described below.
 
-### 1. Download and install
-
-Clone this repository or download and extract its ZIP, then open a terminal in the project folder:
-
-```sh
-uv sync --locked
-```
-
-### 2. Set your ClickUp token
+### 1. Set your ClickUp token
 
 In PowerShell:
 
@@ -45,12 +37,12 @@ export CLICKUP_API_TOKEN='your-clickup-token'
 
 These commands set the token for the current terminal session. Launch your MCP client from that environment, or supply the token through your client's secure configuration. `.env` files are **not loaded automatically**. Keep your token out of committed files and command arguments.
 
-### 3. Connect your MCP client
+### 2. Connect your MCP client
 
-Configure your client to launch the server with the following command, replacing `/absolute/path/to/clickup-mcp-server` with your local project path:
+Configure your client to launch the published package with the following command:
 
 ```sh
-uv --directory /absolute/path/to/clickup-mcp-server run --locked clickup-mcp
+uvx --from local-clickup-mcp clickup-mcp
 ```
 
 For clients that use an `mcpServers` JSON configuration:
@@ -59,33 +51,41 @@ For clients that use an `mcpServers` JSON configuration:
 {
   "mcpServers": {
     "clickup": {
-      "command": "uv",
-      "args": [
-        "--directory",
-        "/absolute/path/to/clickup-mcp-server",
-        "run",
-        "--locked",
-        "clickup-mcp"
-      ]
+      "command": "uvx",
+      "args": ["--from", "local-clickup-mcp", "clickup-mcp"]
     }
   }
 }
 ```
 
-The server process must receive `CLICKUP_API_TOKEN`. Environment configuration varies by client; a desktop application opened separately may not inherit variables from your terminal. On Windows, use a path such as `C:/path/to/clickup-mcp-server`.
+The server process must receive `CLICKUP_API_TOKEN`. Environment configuration varies by client; a desktop application opened separately may not inherit variables from your terminal.
 
 For **Codex**, add this entry to your Codex configuration:
 
 ```toml
 [mcp_servers.clickup_local]
-command = "uv"
-args = ["--directory", "/absolute/path/to/clickup-mcp-server", "run", "--locked", "clickup-mcp"]
+command = "uvx"
+args = ["--from", "local-clickup-mcp", "clickup-mcp"]
 env_vars = ["CLICKUP_API_TOKEN", "CLICKUP_DOWNLOAD_DIR"]
 ```
 
-`CLICKUP_DOWNLOAD_DIR` is optional. Restart Codex after changing its launching environment. Ensure `uv` is on the application's `PATH`, or use its absolute executable path.
+`CLICKUP_DOWNLOAD_DIR` is optional. Restart Codex after changing its launching environment. Ensure `uvx` is on the application's `PATH`, or use its absolute executable path.
 
-The client starts the server when needed. To check that it starts manually, run `uv run --locked clickup-mcp` from the project folder. It waits silently for MCP requests; there is no interactive prompt. Stop it with Ctrl+C.
+The client starts the server when needed. To check that it starts manually, run `uvx --from local-clickup-mcp clickup-mcp`. It waits silently for MCP requests; there is no interactive prompt. Stop it with Ctrl+C.
+
+To pin a specific release, replace `local-clickup-mcp` in the command or client arguments with `local-clickup-mcp==0.1.0`.
+
+### Alternative: run from source
+
+If you want to work with the source code, clone this repository or download and extract its ZIP, then open a terminal in the project folder:
+
+```sh
+uv sync --locked
+```
+
+Set `CLICKUP_API_TOKEN` as described above. Configure your client with command `uv` and arguments `["--directory", "/absolute/path/to/clickup-mcp-server", "run", "--locked", "clickup-mcp"]`, replacing the path with your local project folder. On Windows, use a path such as `C:/path/to/clickup-mcp-server`.
+
+To start the source version manually from the project folder, run `uv run --locked clickup-mcp`.
 
 ## Using the server
 
