@@ -1,4 +1,4 @@
-# ClickUp MCP Server
+# Local ClickUp MCP
 
 Connect your AI assistant to ClickUp through the [Model Context Protocol (MCP)](https://modelcontextprotocol.io/). Search, create, and update tasks, work with Docs, and access other ClickUp resources using your own API token.
 
@@ -12,6 +12,14 @@ The server runs on your machine and calls ClickUp's public API directly. Its bun
 - An MCP client that supports local STDIO servers, such as Codex. For ChatGPT, see the [Secure MCP Tunnel guide](docs/chatgpt-tunnel.md).
 
 ## Quick start
+
+After the first PyPI release, you can run the server without cloning:
+
+```sh
+uvx --from local-clickup-mcp clickup-mcp
+```
+
+Supply `CLICKUP_API_TOKEN` as described below. Until that release is published, use the source setup in the following steps. For MCP clients, the published package uses command `uvx` with arguments `["--from", "local-clickup-mcp==0.1.0", "clickup-mcp"]` instead of a local project path.
 
 ### 1. Download and install
 
@@ -126,3 +134,7 @@ Uploaded files must be accessible on the machine running the server. Responses l
 - [ChatGPT through Secure MCP Tunnel](docs/chatgpt-tunnel.md) — requires tunnel access and credentials; live setup has not been verified.
 - [Development and catalog maintenance](docs/development.md)
 - [Verification report and manual test checklist](docs/verification.md)
+
+## License
+
+[MIT](LICENSE).
