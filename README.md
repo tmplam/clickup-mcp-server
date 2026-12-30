@@ -1,93 +1,129 @@
-# clickup-mcp-server
+# Personal ClickUp MCP server
 
+Run ClickUp's public API locally through MCP. The bundled catalog contains **211 operations** (138 v2 and 73 v3), reconciled with the official endpoint index on December 29, 2026. Five tools let an AI search operations, inspect their schemas, and execute reads, writes, or destructive requests.
 
+Direct API access replaces the hosted MCP quota. ClickUp's API rate limits, account permissions, and paid-plan restrictions still apply.
 
-## Getting started
+## Run with uv
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/), then use PowerShell:
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
-
-## Add your files
-
-* [Create](https://docs.gitlab.com/user/project/repository/web_editor/#create-a-file) or [upload](https://docs.gitlab.com/user/project/repository/web_editor/#upload-a-file) files
-* [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
-
-```
-cd existing_repo
-git remote add origin https://gitlab.com/busy_man/mcp-servers/clickup-mcp-server.git
-git branch -M main
-git push -uf origin main
+```powershell
+uv sync --locked
+$env:CLICKUP_API_TOKEN = 'your-personal-token'
+uv run --locked clickup-mcp
 ```
 
-## Integrate with your tools
+Python 3.12 or newer is required. The server waits for MCP traffic on STDIO; it has no interactive prompt. Stop it with Ctrl+C. Logs go to stderr.
 
-* [Set up project integrations](https://gitlab.com/busy_man/mcp-servers/clickup-mcp-server/-/settings/integrations)
+Keep secrets in the launching environment or a client's secure configuration. `.env` is ignored by Git but is **not loaded automatically**. Never commit credentials or place them in command arguments.
 
-## Collaborate with your team
+## Run with uvx
 
-* [Invite team members and collaborators](https://docs.gitlab.com/user/project/members/)
-* [Create a new merge request](https://docs.gitlab.com/user/project/merge_requests/creating_merge_requests/)
-* [Automatically close issues from merge requests](https://docs.gitlab.com/user/project/issues/managing_issues/#closing-issues-automatically)
-* [Enable merge request approvals](https://docs.gitlab.com/user/project/merge_requests/approvals/)
-* [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+```powershell
+# From the source directory:
+uvx --from . clickup-mcp
 
-## Test and Deploy
+# Or install a versioned local wheel:
+uv build
+uvx --from ./dist/personal_clickup_mcp-0.1.0-py3-none-any.whl clickup-mcp
+```
 
-Use the built-in continuous integration in GitLab.
+Use absolute source/wheel paths in client configurations. Git installation can use `uvx --from "git+<repository-url>@<full-commit>" clickup-mcp` after replacing both placeholders. Private repositories need working Git authentication. No PyPI publication is required or included; the project name there has not been reserved.
 
-* [Get started with GitLab CI/CD](https://docs.gitlab.com/ci/quick_start/)
-* [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/user/application_security/sast/)
-* [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/topics/autodevops/requirements/)
-* [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/user/clusters/agent/)
-* [Set up protected environments](https://docs.gitlab.com/ci/environments/protected_environments/)
+## Codex configuration
 
-***
+Add this MCP entry to your Codex configuration, adjusting the path:
 
-# Editing this README
+```toml
+[mcp_servers.clickup_local]
+command = "uv"
+args = ["--directory", "C:/Projects/personal/mcp-servers/clickup-mcp-server", "run", "--locked", "clickup-mcp"]
+env_vars = ["CLICKUP_API_TOKEN", "CLICKUP_DOWNLOAD_DIR"]
+```
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+Codex must inherit the token from its launching environment. Restart Codex after changing that environment. Ensure `uv` is on the application's PATH, or use its absolute executable path. `CLICKUP_DOWNLOAD_DIR` is optional. See [Codex MCP configuration](https://developers.openai.com/codex/mcp).
 
-## Suggestions for a good README
+## ChatGPT through Secure MCP Tunnel
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+The user confirmed their Plus account offers **Add custom MCP server**. Account availability still applies. Follow [OpenAI's tunnel setup guide](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels) to obtain the current `tunnel-client` binary, a `tunnel_id`, and a Platform runtime API key. Platform tunnel permissions and ChatGPT custom MCP permissions are separate. Associate the tunnel with the intended personal organization and ChatGPT context.
 
-## Name
-Choose a self-explaining name for your project.
+```powershell
+$env:CLICKUP_API_TOKEN = 'your-clickup-token'
+$env:CONTROL_PLANE_API_KEY = 'your-platform-runtime-key'
+tunnel-client init --sample sample_mcp_stdio_local --profile clickup-local --tunnel-id '<your-tunnel-id>' --mcp-command 'uv --directory C:/Projects/personal/mcp-servers/clickup-mcp-server run --locked clickup-mcp'
+tunnel-client doctor --profile clickup-local --explain
+tunnel-client run --profile clickup-local
+```
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+Check `tunnel-client help quickstart` for your installed release's syntax. The tunnel must inherit the ClickUp token for its child server.
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+In ChatGPT, choose Plugins → **+** → **Add custom MCP server** → **Tunnel**. Select the tunnel or supply its ID, follow authentication prompts, and review the tools. Keep your machine and tunnel process running. Refresh the connection after tool schema changes. No public HTTP listener is implemented.
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+**Live tunnel setup is unverified:** the binary and credentials were absent during development. Commands do not prove that account association or the Windows binary works. If prerequisites are unavailable, report that blocker; substituting a public endpoint requires a separate design choice.
 
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+## Tool workflow
 
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
+1. `search_operations(query="create task")` finds IDs and execution categories. Use `offset` and `limit` (1–50) to page results; an empty query lists the catalog.
+2. `inspect_operation(operation_id="v2.CreateTask")` returns parameters, body formats, referenced schemas, responses, and authentication requirements.
+3. Call the matching `execute_read`, `execute_write`, or `execute_destructive` tool.
 
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
+Example execution arguments, replacing the List ID:
 
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
+```json
+{
+  "operation_id": "v2.CreateTask",
+  "path": {"list_id": 123},
+  "body": {"name": "Implement settings page", "description": "Acceptance criteria..."}
+}
+```
 
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
+Execution accepts `path`, `query`, `headers`, `body`, `content_type`, and `files`. Types follow the inspected schemas: some v2 IDs are numbers, while v3 commonly uses strings. Only declared parameters are accepted; routing and authentication headers cannot be overridden.
 
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
+Pagination is explicit. Supply an endpoint's page/cursor/limit fields and read the returned pagination information. One execution produces one API response. An explicit HTTP 429 can be retried twice if `Retry-After` is at most five seconds. Other errors and timeouts are not automatically retried. Check ClickUp after an ambiguous write failure before repeating it.
 
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
+### Uploads and large results
 
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
+Multipart operations accept file descriptors:
 
-## License
-For open source projects, say how it is licensed.
+```json
+{"field": "attachment", "path": "C:/work/specification.pdf"}
+```
 
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+Alternatively supply `field`, `base64`, and `filename`, with optional `content_type`. Paths refer to the **server machine**. ChatGPT attachment paths are not automatically accessible. Upload calls must also fit the client/tunnel payload limits.
+
+Transfers are bounded at 50 MiB per call. JSON responses up to 2 MiB are inline. Larger JSON and binary responses are saved under `CLICKUP_DOWNLOAD_DIR` (default: `downloads` relative to the server working directory), with generated filenames and explicit local paths. Results are never silently truncated. These paths are not downloadable ChatGPT attachments. Keep downloads private because API data may be sensitive.
+
+### Boundaries
+
+- Coverage means all endpoints in the dated public specifications and index, including their request formats. It does not include private APIs or every UI feature.
+- Account permissions still apply. Personal tokens do not grant paid features or OAuth app credentials. The OAuth token endpoint accepts explicit app credentials without forwarding the personal token.
+- Reads cannot dispatch mutations. Write and destructive tools have conservative destructive annotations because updates can overwrite content; clients control approval prompts.
+- [ClickUp Docs formatting limitations](https://developer.clickup.com/docs/docsimportexportlimitations) remain. Markdown replacement can lose unsupported formatting and embeds.
+- Webhook management endpoints are covered; a webhook event receiver is a separate service.
+- No database, background synchronization, public endpoint, multi-user accounts, deployment, or package publication is included.
+
+## Development
+
+```powershell
+uv sync --locked
+uv run ruff check .
+uv run ruff format --check .
+uv run pytest
+uv build
+```
+
+Tests cover the catalog, schema references, request construction, validation, API error handling, uploads, mutation classification, retries, response files, and a real MCP STDIO session. They do not prove successful live execution of every endpoint. See [verification report](docs/verification.md).
+
+### Update the bundled catalog
+
+Download both specs from [ClickUp's OpenAPI guide](https://developer.clickup.com/docs/open-api-spec) to `specs/v2.json` and `specs/v3.json`. The v3 URL ends in `.yaml` but currently returns JSON. Download [the reference index](https://developer.clickup.com/llms.txt) to `specs/reference-index.txt`, then run:
+
+```powershell
+uv run python scripts/build_catalog.py
+uv run pytest
+```
+
+The build checks endpoint slugs against operation IDs, bundles schemas, and records source hashes in `specs/coverage.json`. Unmatched reference entries or duplicate IDs fail the build. Review schema and wire-format changes before release. Runtime use never downloads documentation.
+
+The importer's explicit corrections follow examples in the upstream parameter descriptions: repeated bulk time-in-status IDs, JSON-encoded custom-field filters, and bracketed query names. Raw downloaded specs remain unchanged for auditing.
