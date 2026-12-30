@@ -37,14 +37,15 @@ Git installation can use `uvx --from "git+<repository-url>@<full-commit>" clicku
 
 ## Publish to PyPI
 
-The [GitHub Actions workflow](../.github/workflows/release.yml) lints, tests, builds, and smoke-tests the wheel and source distribution on pull requests to `main`, pushes to `main`, and `v*` tag pushes. Only tag pushes publish to PyPI, after checking that the tag matches the version in `pyproject.toml`.
+The [GitHub Actions workflow](../.github/workflows/release.yml) lints, tests, builds, and smoke-tests the wheel and source distribution on pull requests to `main`, pushes to `main`, and `v*` tag pushes. On pushes to `main`, Release Please also creates or updates a release PR. Merging that PR creates a GitHub release and tag, then builds and publishes that tagged version in the same workflow run. Manual tag pushes remain supported. Both paths check that the tag matches the version in `pyproject.toml` before publishing.
 
 Publishing uses [PyPI Trusted Publishing](https://docs.pypi.org/trusted-publishers/) with a separate publish job. No PyPI API token or ClickUp credentials are needed in GitHub secrets. The setup follows the [uv GitHub Actions guide](https://docs.astral.sh/uv/guides/integration/github/#publishing-to-pypi).
 
 ### One-time setup
 
-1. In the GitHub repository's **Settings → Environments**, create an environment named `pypi`.
-2. Sign in to PyPI and open [account publishing settings](https://pypi.org/manage/account/publishing/). For the first release, add a pending GitHub publisher with these exact values:
+1. In the GitHub repository's **Settings → Actions → General → Workflow permissions**, enable **Allow GitHub Actions to create and approve pull requests**. The workflow grants write permissions only to the Release Please job; it does not approve or merge PRs.
+2. In **Settings → Environments**, create an environment named `pypi`.
+3. Sign in to PyPI and open [account publishing settings](https://pypi.org/manage/account/publishing/). For the first release, add a pending GitHub publisher with these exact values:
 
    | Field | Value |
    | --- | --- |
@@ -58,7 +59,30 @@ Publishing uses [PyPI Trusted Publishing](https://docs.pypi.org/trusted-publishe
 
 ### Release a version
 
-Set the desired version in `pyproject.toml`, run `uv lock`, and complete the local checks above. Commit the release changes, then push the commit and matching tag to GitHub:
+Use [Conventional Commit](https://www.conventionalcommits.org/en/v1.0.0/) messages for changes merged into `main`. When squash-merging, use a conventional PR title as the squash commit message:
+
+| Commit example | Version change |
+| --- | --- |
+| `fix: handle empty task descriptions` | Patch, such as `0.1.0` → `0.1.1` |
+| `feat: support a new operation` | Minor, such as `0.1.0` → `0.2.0` |
+| `feat!: change execution arguments` | Major, such as `0.1.0` → `1.0.0` |
+
+The configuration uses these rules even before version 1.0. Commits such as `chore:`, `ci:`, and `docs:` alone do not normally create a new release.
+
+1. Push or merge your changes into `main` on GitHub.
+2. Release Please opens or updates a release PR with the next version, `CHANGELOG.md`, the manifest, and the matching package version in `uv.lock`.
+3. Review and merge that PR when ready to release. Keep its generated title and release metadata.
+4. The next workflow run creates the GitHub release and `v<version>` tag, checks out that tag, runs the checks, and publishes to PyPI.
+
+No manual version bump or tag is needed for this flow. The [Release Please configuration](../release-please-config.json) uses the Python strategy and updates only this project's entry in `uv.lock`. The [manifest](../.release-please-manifest.json) starts at the current `0.1.0` version; it records release state, not proof of an existing PyPI publication.
+
+The workflow uses the built-in `GITHUB_TOKEN`. GitHub does not automatically start other workflows for PRs or tags created by that token, so publishing uses Release Please's outputs within the same run. The release job always completes on PR/tag runs, with its action step skipped, so the dependent build still runs. See [Release Please's credentials documentation](https://github.com/googleapis/release-please-action#github-credentials).
+
+Release PRs created by this token do not automatically get PR checks. If you require checks before merging those PRs, configure Release Please with a GitHub App token or personal access token as described in the linked documentation. The release commit is always tested before PyPI publication.
+
+### Manual release fallback
+
+For a manual release, set the desired version in `pyproject.toml` and `.release-please-manifest.json`, run `uv lock`, and complete the local checks above. Commit the changes, then push the commit and matching tag:
 
 ```sh
 git push github main
@@ -66,7 +90,7 @@ git tag -a v0.1.0 -m "Release v0.1.0"
 git push github v0.1.0
 ```
 
-Use the new version in both tag commands for subsequent releases. The workflow publishes the built artifacts from the tagged commit. Review the run in GitHub Actions; successful local checks alone do not verify publishing credentials or PyPI name availability.
+Replace `0.1.0` with the version being released. Review the run in GitHub Actions; successful local checks alone do not verify publishing credentials or PyPI name availability.
 
 After the first successful publication, users can run the server without cloning:
 
